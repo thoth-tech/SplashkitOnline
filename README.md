@@ -33,33 +33,91 @@ With it you can immediately get started programming in JavaScript and/or C++ usi
   - [SplashKit Compiler Library Manual Compilation (C++ backend)](#splashkit-compiler-library-manual-compilation-c-backend)
 - [License](#license)
 
+
 ## Installation
 
-Standard installation (of JavaScript and C++ support) involves two steps:
+SplashKit Online can be run locally using Node.js. The repository includes setup scripts that download the required pre-built runtime and compiler dependencies.
 
- 1. Setting up the IDE
- 2. Downloading the SplashKit WASM binaries
+### Prerequisites
 
-### Setting up the IDE
+Before starting, ensure you have:
 
-The IDE is just a simple node project with few dependencies, and can be setup with the following lines:
+- Git installed.
+- Node.js and npm installed.
+- An internet connection to download the required dependencies.
+
+### 1. Clone the repository
+
+Clone the repository, including its submodules:
 
 ```bash
 git clone --recursive https://github.com/thoth-tech/SplashkitOnline.git
-cd SplashkitOnline/Browser_IDE/
+cd SplashkitOnline
+```
+
+### 2. Install dependencies
+
+Install the project's Node.js dependencies:
+
+```bash
 npm install
 ```
 
-However, we also need to import the compiled SplashKit library and compiler, as they are not included in the repository by default due to their size. The Node server will import the necessary files automatically on start-up, but this can also be achieved with the included `setup.py` script.
+### 3. Start the development server
+
+Run:
 
 ```bash
-python3 setup.py # optional
 npm run server
 ```
 
-Now you'll be able to load up `localhost:8000` in a browser and see the IDE!
+The server uses `setup.js` to download the required pre-built dependencies before starting the IDE.
 
-**Note:** For those concerned about downloading the binaries; these are _WebAssembly_ binaries, not native binaries like `.exe` - they execute securely inside the browser and have no access to the real computer/filesystem.
+### 4. Open SplashKit Online
+
+Once the server starts, open the following address in your browser:
+
+http://localhost:8000
+
+You should now be able to access the local SplashKit Online IDE.
+
+### Windows users
+
+If PowerShell prevents npm scripts from running because of its execution policy, use the Windows command wrapper:
+
+```powershell
+npm.cmd install
+npm.cmd run server
+```
+
+### Troubleshooting
+
+- **Dependencies fail to download:** Check your internet connection and try starting the server again.
+- **IDE does not load:** Confirm that the server is running and visit `http://localhost:8000`.
+- **Port 8000 is unavailable:** Check whether another application is already using port 8000.
+- **npm is not recognised:** Install Node.js and ensure npm is available in your system PATH.
+- **Submodule files are missing:** Clone the repository using `--recursive` or initialise the submodules using `git submodule update --init --recursive`.
+
+### Alternative dependency setup
+
+The repository also includes a Python setup script:
+
+```bash
+python setup.py
+```
+
+On Windows, you can use:
+
+```powershell
+py setup.py
+```
+
+This script downloads the pre-built runtime and compiler dependencies manually.
+
+
+**Note:** The downloaded binaries are WebAssembly (Wasm) binaries, not native executables such as `.exe` files. They execute within the browser's WebAssembly environment.
+
+
 
 ## Project Goals and Structure
 
