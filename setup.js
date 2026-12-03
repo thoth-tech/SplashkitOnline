@@ -2,10 +2,11 @@
     NOTE: MAINTAIN PARITY WITH /Browser_IDE/setup.py
 */
 
-const request = require('request');
 const fs = require('fs');
 const extract = require('extract-zip');
 const path = require('path');
+const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 
 class RequiredFile {
     constructor(repoPath, src, dst, onDownload = async () => {}){
@@ -15,41 +16,46 @@ class RequiredFile {
         this.onDownload = onDownload;
     }
 
-    async download(){
-        console.log("Downloading " + this.src + "...");
+async download(){
+    console.log("Downloading " + this.src + "...");
 
-        const dstFilePath = this.dst + "/" + path.basename(this.src);
-        let file = fs.createWriteStream(dstFilePath);
+    const dstFilePath = path.join(this.dst, path.basename(this.src));
+    const tempFilePath = dstFilePath + ".part";
+    const url = this.repoPath + this.src;
 
-        let requestPromise = new Promise((resolve, reject) => {
-            let req = request(this.repoPath + this.src);
-            req.pipe(file);
-            file.on('finish', () => {
-                resolve();
-            });
-            file.on('error', () => {
-                reject();
-            });
-        });
+    try {
+        const response = await fetch(url);
 
-        await requestPromise;
+        if (!response.ok) {
+            throw new Error(
+                `Download failed: HTTP ${response.status} ${response.statusText}`
+            );
+        }
+
+        if (!response.body) {
+            throw new Error("Download response contains no body");
+        }
+
+        await pipeline(
+            Readable.fromWeb(response.body),
+            fs.createWriteStream(tempFilePath)
+        );
+
+        await fs.promises.rename(tempFilePath, dstFilePath);
 
         await this.onDownload();
 
-        let closePromise = new Promise((resolve, reject) => {
-            file.close((err) => {
-                if(err != null) reject();
-                resolve();
-            });
-        });
+    } catch (error) {
+        await fs.promises.rm(tempFilePath, { force: true });
 
-        await closePromise;
-
+        console.error(`Failed to download ${this.src}:`, error.message);
+        throw error;
     }
 }
+}
 
-const thothTechRepoPath = "http://github.com/thoth-tech/SplashkitOnline/raw/"
-const WhyPenguinsRepoPath = "http://github.com/WhyPenguins/SplashkitOnline/raw/"
+const thothTechRepoPath = "https://github.com/thoth-tech/SplashkitOnline/raw/"
+const WhyPenguinsRepoPath = "https://github.com/WhyPenguins/SplashkitOnline/raw/"
 
 const jsRuntimeDir = "runtimes/javascript/bin"
 const cxxCompilerDir = "compilers/cxx/bin"
