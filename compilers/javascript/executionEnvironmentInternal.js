@@ -388,6 +388,13 @@ function mkdir(ev) {
 function writeFile(ev) {
     FS.writeFile(ev.path, ev.data);
 }
+
+function createFile(ev) {
+    // O_WRONLY | O_CREAT | O_EXCL: create a new file without overwriting.
+    let stream = FS.open(ev.path, 193);
+    FS.close(stream);
+}
+
 function rename(ev) {
     FS.rename(ev.oldPath, ev.newPath);
 }
@@ -430,6 +437,7 @@ function rmdir(ev) {
 
 promiseChannel.setEventListener('mkdir', mkdir);
 promiseChannel.setEventListener('writeFile', writeFile);
+promiseChannel.setEventListener('createFile', createFile);
 promiseChannel.setEventListener('rename', rename);
 promiseChannel.setEventListener('readFile', readFile);
 promiseChannel.setEventListener('unlink', unlink);

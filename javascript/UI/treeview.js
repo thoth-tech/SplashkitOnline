@@ -339,15 +339,17 @@ class TreeView extends EventTarget{
     }
 
     /** 
-     * Represents a directory which is still yet to be named by the user and created.
-     * There should only exist one at a time.
+     * Represents a file or directory awaiting a name before creation.     * There should only exist one at a time.
      * */
-    makeTentativeDirectoryNode(){
+    makeTentativeDirectoryNode(isFile = false){
         let tentative_dir_node = document.createElement("div");
         tentative_dir_node.classList.add("node", "directory");
 
         let tentative_dir_node_label = document.createElement("div");
-        tentative_dir_node_label.classList.add("node-label", "bi-folder2-open");
+        tentative_dir_node_label.classList.add(
+            "node-label",
+            isFile ? "bi-file-earmark" : "bi-folder2-open"
+        );
 
         let tentative_dir_node_text_area = document.createElement("input");
         tentative_dir_node_text_area.type = "text";
@@ -373,16 +375,34 @@ class TreeView extends EventTarget{
         });
 
         let boundTree = this;
+        const isValidFileName = (name) => {
+            return name.trim().length > 0 &&
+                name === name.trim() &&
+                name !== "." &&
+                name !== ".." &&
+                !/[<>:"/\\|?*\x00-\x1F]/.test(name);
+        };
 
         tentative_dir_node_text_area.addEventListener("input", async (e) => {
             tentative_dir_node_text_area.size = Math.max(5, tentative_dir_node_text_area.value.length);
         });
 
         tentative_dir_node_text_area.addEventListener("keyup", async (e) => {
-            let newDirPath = boundTree.getFullPath(tentative_dir_node.parentElement.parentElement) + "/" + tentative_dir_node_text_area.value;
+            if (!tentative_dir_node.isConnected) return;
+
+            let name = tentative_dir_node_text_area.value;
+
+            if (isFile && !isValidFileName(name)) {
+                tentative_dir_node_conflict_text.textContent = "Invalid filename";
+                tentative_dir_node_conflict.style.display = "inherit";
+                return;
+            }
+
+            let newDirPath = boundTree.getFullPath(tentative_dir_node.parentElement.parentElement) + "/" + name;
             let existingNode = boundTree.getNodeFromPath(newDirPath);
 
-            if(existingNode != null){
+            if (existingNode != null) {
+                tentative_dir_node_conflict_text.textContent = "Name conflict";
                 tentative_dir_node_conflict.style.display = "inherit";
             } else {
                 tentative_dir_node_conflict.style.display = "none";
@@ -398,18 +418,26 @@ class TreeView extends EventTarget{
             if(e.key == "Enter"){
                 e.preventDefault();
 
+                if (isFile && !isValidFileName(tentative_dir_node_text_area.value)) {
+                    tentative_dir_node_conflict_text.textContent = "Invalid filename";
+                    tentative_dir_node_conflict.style.display = "inherit";
+                    return;
+                }
+
                 let newDirPath = boundTree.getFullPath(tentative_dir_node.parentElement.parentElement) + "/" + tentative_dir_node_text_area.value;
                 let existingNode = boundTree.getNodeFromPath(newDirPath);
                 if(existingNode != null) return;
 
-                let ev = new Event("folderCreateRequest");
+                let ev = new Event(isFile ? "fileCreateRequest" : "folderCreateRequest");
                 ev.treeView = boundTree;
                 ev.path = newDirPath;
                 ev.FS = boundTree.nodeGetFS(tentative_dir_node.parentElement.parentElement);
                 ev.onerror = (err) => {
                     let errEv = new Event("filesystemError");
-                    errEv.shortMessage = "Folder creation failed";
-                    errEv.longMessage = "An error occured and the folder could not be created.\n\nReason:\n" + err;
+                    errEv.shortMessage = isFile ? "File creation failed" : "Folder creation failed";
+                    errEv.longMessage = "An error occurred and the " +
+                        (isFile ? "file" : "folder") +
+                        " could not be created.\n\nReason:\n" + err;
                     window.dispatchEvent(errEv);
                 };
                 boundTree.dispatchEvent(ev);
@@ -441,6 +469,11 @@ class TreeView extends EventTarget{
         let dir_node_upload_file_button = document.createElement("button");
         dir_node_upload_file_button.classList.add("bi-file-earmark-arrow-up", "node-button");
 
+        let dir_node_add_file_button = document.createElement("button");
+        dir_node_add_file_button.classList.add("bi-file-earmark-plus", "node-button");
+        dir_node_add_file_button.title = "New File";
+        dir_node_add_file_button.setAttribute("aria-label", "New File");
+
         // The root directory should not be deleteable.
         // Seems hack-y. Is "" a valid file/dir name?
         // Maybe it would be better for the caller to just remove the button afterwards. 
@@ -461,8 +494,10 @@ class TreeView extends EventTarget{
 
         dir_node_label_text_div.appendChild(dir_node_label_text);
         dir_node_label.appendChild(dir_node_label_text_div);
+        dir_node_label.appendChild(dir_node_add_file_button);
         dir_node_label.appendChild(dir_node_upload_file_button);
         dir_node_label.appendChild(dir_node_add_folder_button);
+
 
         if(label != ""){
             dir_node_label.appendChild(dir_node_delete_button);
@@ -516,6 +551,26 @@ class TreeView extends EventTarget{
             this.getDirectoryContents(dir_node).appendChild(tentativeNode);
             tentativeNode.querySelector("input").focus();
             e.stopPropagation();
+        });
+
+        dir_node_add_file_button.addEventListener("click", async (e) => {
+            e.stopPropagation();
+
+            if (!this.nodeGetFS(dir_node).includes("persistent")) {
+                let errEv = new Event("filesystemError");
+                errEv.shortMessage = "File creation failed";
+                errEv.longMessage = "New files must be created in a persistent project directory.";
+                window.dispatchEvent(errEv);
+                return;
+            }
+
+            if (!dir_node_contents.classList.contains("open-directory")) {
+                dir_node.click();
+            }
+
+            let tentativeNode = this.makeTentativeDirectoryNode(true);
+            this.getDirectoryContents(dir_node).appendChild(tentativeNode);
+            tentativeNode.querySelector("input").focus();
         });
 
         if(label != ""){
