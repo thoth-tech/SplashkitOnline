@@ -239,6 +239,9 @@ class ExecutionEnvironment extends EventTarget{
     async writeFile(path, data){
         await this.channel.postMessage("writeFile", {path, data});
     }
+    async createFile(path){
+        await this.channel.postMessage("createFile", {path});
+    }
     async rename(oldPath, newPath){
         await this.channel.postMessage("rename", {
             oldPath: oldPath,

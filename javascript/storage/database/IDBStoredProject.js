@@ -200,6 +200,57 @@ class __IDBStoredProjectRW{
             }
         });
     }
+    async createFile(path){
+    let IDBSP = this;
+    let fileName = this.pathFileName(path);
+    if (
+        fileName.trim().length === 0 ||
+        fileName !== fileName.trim() ||
+        fileName === "." ||
+        fileName === ".." ||
+        /[<>:"/\\|?*\x00-\x1F]/.test(fileName)
+        ){
+            throw new Error("Invalid filename");
+        }
+
+    await this.doTransaction("files", "readwrite", async function(t, files){
+        let parentNode = await IDBSP.getNodeFromPath(
+            t, files, IDBSP.pathDirName(path)
+        );
+
+        if (parentNode == null){
+            throw new Error("Parent directory does not exist");
+        }
+
+        if (parentNode !== IDBSP.ROOT){
+            let parent = await IDBSP.getNode(t, files, parentNode);
+
+                if (!parent || parent.type !== "DIR"){
+                    throw new Error("Parent node is not a directory");
+                }
+            }
+
+        let existingNode = await IDBSP.getChildNodeWithName(
+            t, files, parentNode, fileName
+        );
+
+        if (existingNode != null){
+            throw new Error("A file or folder with this name already exists");
+        }
+
+        await IDBSP.makeNode(
+            t, files, fileName, "FILE", new Uint8Array(0), parentNode
+        );
+
+        let ev = new Event("onOpenFile");
+        ev.path = path;
+        IDBSP.owner.dispatchEvent(ev);
+
+        ev = new Event("onWriteToFile");
+        ev.path = path;
+        IDBSP.owner.dispatchEvent(ev);
+    });
+    }
 
     async writeFile(path, data){
         let IDBSP = this;

@@ -10,6 +10,25 @@ class UnifiedFS {
         this.executionEnvironment = _executionEnvironment;
     }
 
+        async createFile(path, syncRuntime = true){
+        await this.storedProject.access(
+            (project)=>project.createFile(path)
+        );
+
+        if (!syncRuntime)
+            return;
+
+        try {
+            await this.executionEnvironment.createFile(path);
+        } catch(err){
+            await this.storedProject.access(
+                (project)=>project.unlink(path)
+            );
+
+            throw err;
+        }
+    }
+
     async mkdir(path){
         let tSucc = false;
         let pSucc = false;

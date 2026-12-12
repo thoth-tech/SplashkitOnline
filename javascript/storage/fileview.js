@@ -60,6 +60,21 @@ function setupFilePanelAndEvents() {
         }
     });
 
+    myTreeView.addEventListener("fileCreateRequest", async (e)=>{
+    try {
+        await unifiedFS.createFile(
+                e.path,
+                activeLanguageSetup.persistentFilesystem
+            );
+
+            if (e.onsuccess)
+                e.onsuccess();
+        } catch(err){
+            if (e.onerror)
+                e.onerror(err);
+        }
+    });
+
     myTreeView.addEventListener("folderDeleteRequest", async function(e){
         try {
             await unifiedFS.rmdir(
